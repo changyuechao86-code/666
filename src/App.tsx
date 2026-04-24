@@ -503,11 +503,21 @@ export default function App() {
         throw new Error('阶段1生成失败');
       }
 
+      // 提取核心上下文，抛弃冗长的 prompt 和打分表，防止上下文膨胀导致耗时过长
+      const getContextSummary = (resultObj: any) => {
+        return JSON.stringify(resultObj, (key, value) => {
+          if (['prompt', 'videoPrompt', 'qcScoreSheet', 'verification', 'timeline'].includes(key)) {
+            return undefined;
+          }
+          return value;
+        });
+      };
+
       // Phase 2
       setLoadingPhase('提取高级约束 (2/3): 主控图、情绪、细节、站位');
       const res2 = await ai.models.generateContent({
         model: 'gemini-3.1-pro-preview',
-        contents: `${baseContent}基于刚刚提取的基础设定：\n${JSON.stringify(accumulatedResult)}\n\n请继续提取：全局主控故事板(moduleM1), 情绪动作(moduleM2B), 局部材质细节(moduleM3B),以及俯视站位蓝图(moduleM4)。注意：M2B和M4等人名和场景名必须与基础设定严格对应！`,
+        contents: `${baseContent}基于刚刚提取的基础设定(仅展示名称与描述作为关联依据)：\n${getContextSummary(accumulatedResult)}\n\n请继续提取：全局主控故事板(moduleM1), 情绪动作(moduleM2B), 局部材质细节(moduleM3B),以及俯视站位蓝图(moduleM4)。注意：M2B和M4等人名和场景名必须与基础设定严格对应！`,
         config: {
           systemInstruction: PROMPT_SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',
@@ -536,7 +546,7 @@ export default function App() {
       setLoadingPhase('提取叙事分镜 (3/3): 连环画脚本图');
       const res3 = await ai.models.generateContent({
         model: 'gemini-3.1-pro-preview',
-        contents: `${baseContent}基于前置设定的所有资产：\n${JSON.stringify(accumulatedResult)}\n\n请最后根据剧本的流程，生成完整的分镜脚本序列(moduleD)。确保在每个子镜头的 \`referenceNames\` 中，如果提到了具体角色和场景，必须与刚才前置设定的 \`name\` 完全一致！`,
+        contents: `${baseContent}基于前置设定的所有资产(仅展示资产梗概与关联项，用于连贯继承)：\n${getContextSummary(accumulatedResult)}\n\n请最后根据剧本的流程，生成完整的分镜脚本序列(moduleD)。确保在每个子镜头的 \`referenceNames\` 中，如果提到了具体角色和场景，必须与刚才前置设定的 \`name\` 完全一致！`,
         config: {
           systemInstruction: PROMPT_SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',
